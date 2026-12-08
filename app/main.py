@@ -1,11 +1,13 @@
 from fastapi import FastAPI
 from fastapi.responses import PlainTextResponse
+from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.search import search
 from app.prompt import build_prompt
 
 app = FastAPI(title="Docs Assistant")
 
+Instrumentator().instrument(app).expose(app)
 
 @app.get("/health")
 def health():
