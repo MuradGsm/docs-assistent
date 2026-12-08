@@ -1,0 +1,24 @@
+from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
+
+from app.search import search
+from app.prompt import build_prompt
+
+app = FastAPI(title="Docs Assistant")
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/search")
+def search_docs(q: str):
+    return {"results": search(q)}
+
+@app.get("/ask", response_class=PlainTextResponse)
+def ask(q: str):
+    chunks = search(q)
+    if not chunks:
+        return "В документах ничего не найдено. Переформулируйте вопрос."
+    return build_prompt(q, chunks)
