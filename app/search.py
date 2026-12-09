@@ -1,15 +1,29 @@
 import re
+from functools import lru_cache
 from pathlib import Path
 
-DATA_DİR = Path(__file__).resolve().parent.parent / "data"
+import numpy as np
+from fastembed import TextEmbedding
 
-def tokenize(text: str) -> set[str]:
-    return {w for w in re.findall(r"\w+", text.lower()) if len(w) > 2}
+DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+MODEL_NAME = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+MIN_SCORE = 0.2
+
+
+@lru_cache
+def get_model() -> TextEmbedding:
+    return TextEmbedding(MODEL_NAME)
+
+
+def embed(texts: list[str]) -> np.ndarray:
+    vectors = np.array(list(get_model().embed(texts)))
+    return vectors / np.linalg.norm(vectors, axis=1, keepdims=True)
+
 
 def load_chunks() -> list[dict]:
     chunks = []
-    for path in DATA_DİR.glob("*.md"):
-        text =path.read_text(encoding="utf-8")
+    for path in DATA_DIR.glob("*.md"):
+        text = path.read_text(encoding="utf-8")
         for paragraph in re.split(r"\n\s*\n", text):
             if paragraph.strip():
                 chunks.append({"source": path.name, "text": paragraph.strip()})
@@ -17,11 +31,14 @@ def load_chunks() -> list[dict]:
 
 
 def search(question: str, limit: int = 3) -> list[dict]:
-    words = tokenize(question)
-    results = []
-    for chunk in load_chunks():
-        score = len(words & tokenize(chunk["text"]))
-        if score > 0:
-            results.append({**chunk, "score": score})
+    chunks = load_chunks()
+    if not chunks:
+        return []
+    scores = embed([c["text"] for c in chunks]) @ embed([question])[0]
+    results = [
+        {**chunk, "score": round(float(score), 3)}
+        for chunk, score in zip(chunks, scores)
+        if score >= MIN_SCORE
+    ]
     results.sort(key=lambda r: r["score"], reverse=True)
     return results[:limit]
