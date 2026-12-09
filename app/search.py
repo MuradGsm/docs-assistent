@@ -30,11 +30,16 @@ def load_chunks() -> list[dict]:
     return chunks
 
 
+@lru_cache(maxsize=1)
+def embed_chunks(texts: tuple[str, ...]) -> np.ndarray:
+    return embed(list(texts))
+
 def search(question: str, limit: int = 3) -> list[dict]:
     chunks = load_chunks()
     if not chunks:
         return []
-    scores = embed([c["text"] for c in chunks]) @ embed([question])[0]
+    texts = tuple(c["text"] for c in chunks)
+    scores = embed_chunks(texts) @ embed([question])[0]
     results = [
         {**chunk, "score": round(float(score), 3)}
         for chunk, score in zip(chunks, scores)

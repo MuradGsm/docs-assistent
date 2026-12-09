@@ -5,7 +5,7 @@ A small learning project: a FastAPI service that finds relevant paragraphs in Ma
 ## How it works
 
 ```
-question -> keyword search in data/*.md -> prompt with sources -> paste into an AI web chat
+question -> semantic search in data/*.md -> prompt with sources -> paste into an AI web chat
 ```
 
 The service does not call an LLM API. You copy the generated prompt into any AI chat yourself.
@@ -13,6 +13,7 @@ The service does not call an LLM API. You copy the generated prompt into any AI 
 ## Tech stack
 
 - Python 3.12, FastAPI, Uvicorn
+- fastembed (`paraphrase-multilingual-MiniLM-L12-v2`), NumPy
 - pytest, GitHub Actions
 - Docker
 - Kubernetes (kind)
@@ -36,7 +37,7 @@ The sample documents and prompt are in Russian.
 ```
 app/                  FastAPI app, search and prompt builder
 data/                 Markdown documents
-tests/                API tests
+tests/                API and search quality tests
 k8s/app.yaml          Application Deployment and Service
 k8s/monitoring.yaml   Prometheus and Grafana
 .github/workflows/    CI pipeline
@@ -61,9 +62,11 @@ python -m pytest -v
 
 ## Run with Docker
 
+The embedding model is downloaded during the image build.
+
 ```bash
-docker build -t docs-assistant:v2 .
-docker run --rm -p 8000:8000 docs-assistant:v2
+docker build -t docs-assistant:v3 .
+docker run --rm -p 8000:8000 docs-assistant:v3
 ```
 
 ## Run on Kubernetes
@@ -72,8 +75,8 @@ Requires Docker, kind and kubectl.
 
 ```bash
 kind create cluster --name study
-docker build -t docs-assistant:v2 .
-kind load docker-image docs-assistant:v2 --name study
+docker build -t docs-assistant:v3 .
+kind load docker-image docs-assistant:v3 --name study
 kubectl apply -f k8s/app.yaml
 kubectl apply -f k8s/monitoring.yaml
 kubectl get pods
@@ -86,6 +89,10 @@ kubectl port-forward service/docs-assistant 8000:80
 kubectl port-forward service/prometheus 9090:9090
 kubectl port-forward service/grafana 3000:3000
 ```
+
+## Search quality
+
+`tests/test_search_quality.py` checks that the expected paragraph is in the top 3 results and that unrelated questions return nothing. The similarity threshold is `MIN_SCORE = 0.2` in `app/search.py`.
 
 ## Monitoring
 
@@ -109,10 +116,12 @@ On every push and pull request, GitHub Actions runs the tests and builds the Doc
 
 ## Limitations
 
-- Search matches exact words only, so synonyms and other word forms are not found.
+- The small embedding model can rank the wrong paragraph first, especially for short questions.
+- The threshold was chosen on a very small test set.
+- Document embeddings are recalculated on every request.
 - Grafana and Prometheus data is not persisted.
 
 ## Next steps
 
-- Semantic search with embeddings
+- Cache document embeddings
 - Model versioning with MLflow
