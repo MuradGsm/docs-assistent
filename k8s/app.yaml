@@ -14,7 +14,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: docs-assistant:v4
+          image: docs-assistant:v5
           ports:
             - containerPort: 8000
           readinessProbe:
