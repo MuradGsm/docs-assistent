@@ -4,6 +4,7 @@ from prometheus_fastapi_instrumentator import Instrumentator
 
 from app.search import search
 from app.prompt import build_prompt
+from app.topic import predict_topic
 
 app = FastAPI(title="Docs Assistant")
 
@@ -24,3 +25,7 @@ def ask(q: str):
     if not chunks:
         return "В документах ничего не найдено. Переформулируйте вопрос."
     return build_prompt(q, chunks)
+
+@app.get("/topic")
+def topic(q: str):
+    return predict_topic(q)

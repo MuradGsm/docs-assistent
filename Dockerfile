@@ -12,6 +12,7 @@ RUN python -c "from fastembed import TextEmbedding; TextEmbedding('sentence-tran
 ENV HF_HUB_OFFLINE=1
 
 COPY app ./app
+COPY models ./models
 COPY data ./data
 
 EXPOSE 8000
